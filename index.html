@@ -107,9 +107,13 @@
                     <p class="text-[11px] text-slate-500">Semak reka bentuk dokumen A4 di bawah sebelum dicetak atau disimpan.</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+                <!-- BUTANG SIMPAN KE DRIVE (Dipindahkan ke dalam Modal) -->
+                <button id="btn-save-drive" onclick="saveToGoogleDrive()" class="bg-[#ea4335] hover:bg-red-700 text-white font-bold text-xs py-2 px-4 rounded flex items-center shadow transition-colors w-full sm:w-auto justify-center">
+                    <i data-lucide="cloud" class="w-4 h-4 mr-1.5"></i> Simpan ke Drive
+                </button>
                 <button id="btn-print-native" onclick="printNative()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs py-2 px-4 rounded flex items-center shadow transition-colors w-full sm:w-auto justify-center">
-                    <i data-lucide="printer" class="w-4 h-4 mr-1.5"></i> Cetak / Simpan PDF
+                    <i data-lucide="printer" class="w-4 h-4 mr-1.5"></i> Cetak PDF
                 </button>
                 <button onclick="closePreviewModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2 px-4 rounded flex items-center transition-colors w-full sm:w-auto justify-center">
                     <i data-lucide="x" class="w-4 h-4 mr-1.5"></i> Tutup
@@ -713,17 +717,13 @@
                         <!-- Ruang Kosong untuk tolak butang ke kanan di skrin besar -->
                         <div class="hidden md:block flex-1"></div>
 
-                        <!-- Butang Muat Turun di Kanan Atas (Tukar Kembali ke format PDF Vektor yang Sangat Mudah Dicetak) -->
+                        <!-- Butang Buka Paparan Pratinjau (Rumusan / Laporan Penuh) -->
                         <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto shrink-0">
-                            <button id="btn-save-drive" onclick="saveToGoogleDrive()" class="flex items-center justify-center bg-[#ea4335] hover:bg-red-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
-                                <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5M9.73 15L6.3 21h13.12l3.43-6m-1.72-12L14.58 3H7.71l6.56 11.5"/></svg> 
-                                Simpan ke Drive
-                            </button>
                             <button id="btn-rumusan" onclick="downloadPDF('rumusan')" class="flex items-center justify-center bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:text-blue-600 text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
                                 <i data-lucide="file-text" class="w-4 h-4 mr-2"></i> Rumusan Ringkas (PDF)
                             </button>
                             <button id="btn-penuh" onclick="downloadPDF('penuh')" class="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
-                                <i data-lucide="download" class="w-4 h-4 mr-2"></i> Laporan Penuh (PDF)
+                                <i data-lucide="layout-template" class="w-4 h-4 mr-2"></i> Laporan Penuh (PDF)
                             </button>
                         </div>
 
@@ -789,46 +789,24 @@
         window.closePreviewModal = closePreviewModal;
 
         window.saveToGoogleDrive = async function() {
-            // URL Web App GAS Anda
             const googleAppsScriptURL = "https://script.google.com/macros/s/AKfycbycuRcDf9SE6Z_O515zkidGuEDRlX6ReVI2zj4wbgKlCrzy6I22600jtaa5xMm3k0pTFA/exec";
             
             const btn = document.getElementById('btn-save-drive');
-            const originalHTML = btn.innerHTML; // Betulkan ini daripada originalText
-
-            // --- PERLINDUNGAN URL ---
-            if (googleAppsScriptURL === "SILA_MASUKKAN_URL_WEB_APP_GAS_ANDA_DI_SINI") {
-                btn.innerHTML = '<i data-lucide="settings" class="w-4 h-4 mr-2 animate-spin"></i> Sila Set URL GAS Dahulu!';
-                btn.classList.replace('bg-[#ea4335]', 'bg-gray-600');
-                btn.classList.replace('hover:bg-red-700', 'hover:bg-gray-700');
-                lucide.createIcons();
-                
-                alert("Ralat Konfigurasi:\n\nSila letakkan URL Web App Google Apps Script anda di dalam kod sumber (cari perkataan 'googleAppsScriptURL').");
-                
-                setTimeout(() => { 
-                    btn.innerHTML = originalHTML; 
-                    btn.classList.replace('bg-gray-600', 'bg-[#ea4335]');
-                    btn.classList.replace('hover:bg-gray-700', 'hover:bg-red-700');
-                    lucide.createIcons(); 
-                }, 4000);
-                return; 
-            }
+            const originalHTML = btn.innerHTML; 
 
             if (!formState.penilai) {
-                btn.innerHTML = '<i data-lucide="alert-triangle" class="w-4 h-4 mr-2"></i> Masukkan Nama Penilai!';
+                btn.innerHTML = '<i data-lucide="alert-triangle" class="w-4 h-4 mr-1.5"></i> Masukkan Nama Penilai!';
                 btn.classList.add('bg-yellow-600');
                 lucide.createIcons();
-                setTimeout(() => { btn.innerHTML = originalHTML; btn.classList.remove('bg-yellow-600'); }, 3000);
+                setTimeout(() => { btn.innerHTML = originalHTML; btn.classList.remove('bg-yellow-600'); lucide.createIcons(); }, 3000);
                 return;
             }
 
-            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i> Menjana & Menyimpan...';
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 mr-1.5 animate-spin"></i> Menyimpan...';
             lucide.createIcons();
             btn.disabled = true;
 
             try {
-                // 1. Dapatkan draf HTML Laporan Penuh secara di sebalik tabir
-                currentPDFType = 'penuh';
-                
                 let pdfHtml = `
                     <div style="padding: 30px; font-family: Arial, sans-serif; background: white; color: #0f172a;">
                         <h1 style="text-align: center; font-size: 20px; font-weight: bold;">LAPORAN PENCERAPAN PDPC (STANDARD 4)</h1>
@@ -856,7 +834,6 @@
                 
                 const pdfBase64 = await worker.outputPdf('datauristring');
 
-                // 2. Hantar Base64 ke Google Apps Script
                 const response = await fetch(googleAppsScriptURL, {
                     method: 'POST',
                     body: JSON.stringify({
@@ -870,7 +847,7 @@
                 const result = await response.json();
                 
                 if (result.status === 'success') {
-                    btn.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4 mr-2"></i> Berjaya Disimpan!';
+                    btn.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4 mr-1.5"></i> Berjaya Disimpan!';
                     btn.classList.replace('bg-[#ea4335]', 'bg-green-600');
                     btn.classList.replace('hover:bg-red-700', 'hover:bg-green-700');
                 } else {
@@ -879,20 +856,19 @@
 
             } catch (error) {
                 console.error("Error saving to Drive:", error);
-                btn.innerHTML = '<i data-lucide="x-circle" class="w-4 h-4 mr-2"></i> Gagal Disimpan';
+                btn.innerHTML = '<i data-lucide="x-circle" class="w-4 h-4 mr-1.5"></i> Gagal Disimpan';
             } finally {
                 lucide.createIcons();
                 setTimeout(() => { 
                     btn.innerHTML = originalHTML; 
                     btn.disabled = false;
-                    btn.className = "flex items-center justify-center bg-[#ea4335] hover:bg-red-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto";
+                    btn.className = "bg-[#ea4335] hover:bg-red-700 text-white font-bold text-xs py-2 px-4 rounded flex items-center shadow transition-colors w-full sm:w-auto justify-center";
+                    lucide.createIcons();
                 }, 4000);
             }
         };
 
-        window.onload = () => {
-            initApp();
-        };
+        window.onload = initApp;
 
     </script>
 </body>
