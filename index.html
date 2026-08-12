@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instrumen PdPc SKPM Kualiti@Sekolah</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- HTML2PDF Library (High Fidelity PDF Generation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* --- STYLING CETAKAN PILIHAN UTAMA (100% SEJAHTERA & BEBAS BUG) --- */
+        @media print {
+            /* Sembunyikan kesemua elemen aplikasi asal */
+            body * {
+                visibility: hidden;
+                height: 0 !important;
+                overflow: hidden !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            /* Paparkan hanya draf pratinjau di dalam modal */
+            #pdf-preview-modal, #pdf-preview-modal * {
+                visibility: visible !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #pdf-preview-modal {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                background: white !important;
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #pdf-preview-content, #pdf-preview-content * {
+                visibility: visible !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #pdf-preview-content {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            /* Sembunyikan panel pengawal cetak di dalam PDF semasa mencetak */
+            #pdf-preview-modal > div:first-child {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR KIRI (Pilih Aspek) -->
+    <div class="w-64 lg:w-72 bg-white border-r border-slate-200 flex flex-col shadow-lg z-20 flex-shrink-0 h-full hidden md:flex">
+        <div class="p-5 bg-[#2A653F] text-white">
+            <h2 class="font-bold text-lg tracking-wide flex items-center">
+                <i data-lucide="layers" class="w-5 h-5 mr-2"></i> Pilih Aspek
+            </h2>
+            <p class="text-green-100 text-xs mt-1">Penilaian PdPc Standard 4</p>
+        </div>
+        <div id="sidebar-menu" class="p-3 space-y-1 overflow-y-auto flex-1">
+            <!-- Menu Aspek akan dijana di sini -->
+        </div>
+        <!-- Copyright Section (Sidebar) -->
+        <div class="p-4 border-t border-slate-100 bg-slate-50 text-center text-[11px] text-slate-400 font-semibold tracking-wide">
+            Developed by : shellsia yap PPD Ranau
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT KANAN -->
+    <div class="flex-1 h-full overflow-y-auto bg-slate-50">
+        <div id="app" class="p-4 md:p-8"></div>
+    </div>
+
+    <!-- PREVIEW MODAL (Sistem Pratinjau Cadangan Anda) -->
+    <div id="pdf-preview-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[99999] hidden flex flex-col items-center justify-start p-4 overflow-y-auto">
+        <!-- Panel Pengawal Pratinjau (Header) -->
+        <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full p-4 mb-4 flex flex-col sm:flex-row items-center justify-between border border-slate-200 sticky top-0 z-30 gap-4">
+            <div class="flex items-center">
+                <div class="bg-green-100 p-2 rounded-lg mr-3 text-green-700">
+                    <i data-lucide="eye" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base">Pratinjau Dokumen Standard 4</h3>
+                    <p class="text-[11px] text-slate-500">Semak reka bentuk dokumen A4 di bawah sebelum dicetak atau disimpan.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button id="btn-print-native" onclick="printNative()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs py-2 px-4 rounded flex items-center shadow transition-colors w-full sm:w-auto justify-center">
+                    <i data-lucide="printer" class="w-4 h-4 mr-1.5"></i> Cetak / Simpan PDF
+                </button>
+                <button onclick="closePreviewModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2 px-4 rounded flex items-center transition-colors w-full sm:w-auto justify-center">
+                    <i data-lucide="x" class="w-4 h-4 mr-1.5"></i> Tutup
+                </button>
+            </div>
+        </div>
+        
+        <!-- Helaian Kertas Maya A4 -->
+        <div class="bg-slate-300/40 p-6 rounded-xl shadow-inner max-w-full overflow-x-auto flex justify-center w-full mb-10">
+            <div id="pdf-preview-content" class="bg-white p-12 shadow-2xl text-slate-800 rounded-sm" style="width: 794px; min-height: 1123px; box-sizing: border-box;">
+                <!-- Kandungan PDF dijana secara dinamik di sini -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA INDUK SKPM ---
+        const pdpcData = [
+            {
+                id: "4.1.1", weightage: 10,
+                aspectTitle: "ASPEK 4.1: GURU SEBAGAI PERANCANG",
+                fokus: "RPH berfungsi sebagai kerangka pedagogi dan navigasi pengajaran. Ia merangkumi hala tuju, aktiviti berstruktur dan pembezaan aras pembelajaran mengikut keupayaan murid.",
+                subTitle: "4.1.1 GURU MERANCANG PELAKSANAAN PDPC",
+                items: [
+                    { id: "a", label: "a. Menyediakan RPH", desc: "Mengandungi objektif diukur & aktiviti sesuai.", mainDesc: "Penetapan hala tuju pembelajaran berserta pembezaan aras Kriteria Kejayaan (KK).", isu: "Guru menggunakan RPH tahun lepas tanpa mengambil kira tahap murid tahun ini. Tiada elemen pembezaan.", intervensi: "Bimbing guru menggunakan pendekatan *Backward Design*. Tentukan Objektif dan Kriteria Kejayaan berbilang aras dahulu, baru merancang langkah pengajaran.", evidens: "✔ Aras Rendah: Menyatakan dengan bimbingan.\n✔ Aras Tinggi: Menghuraikan secara logik.", matriks: ["mengikut pelbagai aras keupayaan murid", "mengikut peruntukan masa yang ditetapkan", "dengan mematuhi arahan berkuat kuasa / ketetapan kurikulum"] },
+                    { id: "b", label: "b. Menentukan kaedah pentaksiran", desc: "Kaedah yang selaras dengan objektif.", mainDesc: "Penentuan instrumen ukuran kefahaman murid secara formatif dalam RPH.", isu: "Hanya bergantung kepada satu jenis pentaksiran sahaja.", intervensi: "Rancang pentaksiran pelbagai mod (Lisan, Pemerhatian, Penulisan).", evidens: "✔ Kaedah lisan berterusan (PBD).\n✔ Tugasan penulisan/pembentangan.", matriks: ["mengikut pelbagai aras keupayaan murid", "mengikut peruntukan masa yang ditetapkan", "dengan mematuhi arahan berkuat kuasa / ketetapan kurikulum"] },
+                    { id: "c", label: "c. Menyediakan ABM/BBM/BBB/TMK", desc: "Bahan bantu mengajar yang relevan.", mainDesc: "Penyediaan sumber pendidikan sokongan yang menepati objektif and aras murid.", isu: "Hanya menggunakan buku teks semata-mata.", intervensi: "Galakkan penggunaan BBM maujud dan bahan digital secara interaktif.", evidens: "✔ Penggunaan Peta Pemikiran Kosong.\n✔ Alat radas maujud.", matriks: ["mengikut pelbagai aras keupayaan murid", "mengikut peruntukan masa yang ditetapkan", "dengan mematuhi arahan berkuat kuasa / ketetapan kurikulum"] }
+                ]
+            },
+            {
+                id: "4.2.1", weightage: 10,
+                aspectTitle: "ASPEK 4.2: GURU SEBAGAI PENGAWAL",
+                fokus: "Kawalan proses pembelajaran untuk memastikan kelancaran PdPc secara efisien mengikut masa dan tahap murid.",
+                subTitle: "4.2.1 GURU MENGAWAL PROSES PEMBELAJARAN",
+                items: [
+                    { id: "a", label: "a. Mengelola isi pelajaran/skop", desc: "Skop yang dirancang.", mainDesc: "Penyampaian maklumat bersesuaian dengan tahap kapasiti murid.", isu: "Guru mengajar terlalu meleret sehingga tersasar objektif.", intervensi: "Fokus kepada Kriteria Kejayaan sebagai panduan/had.", evidens: "✔ Guru menyemak KK di papan putih setiap kali tamat fasa.", matriks: ["dengan menepati objektif pelajaran", "mengikut pelbagai aras keupayaan murid/pembelajaran terbeza", "dari semasa ke semasa"] },
+                    { id: "b", label: "b. Mengelola masa PdPc", desc: "Selaras aktiviti pembelajaran.", mainDesc: "Pengurusan masa untuk fasa permulaan, perkembangan, dan penutup.", isu: "Aktiviti memakan masa sehingga tiada ruang untuk rumusan di akhir kelas.", intervensi: "Gunakan pemasa digital dan gilirkan peranan 'Time Keeper' murid.", evidens: "✔ Masa dipatuhi untuk setiap kumpulan membentang.", matriks: ["dengan menepati objektif pelajaran", "mengikut pelbagai aras keupayaan murid/pembelajaran terbeza", "dari semasa ke semasa"] },
+                    { id: "c", label: "c. Memberi peluang penyertaan aktif", desc: "Memberi ruang penglibatan murid.", mainDesc: "Memastikan proses PdPc tidak didominasi guru secara total.", isu: "Guru menjawab soalannya sendiri tanpa memberi 'wait time' yang cukup.", intervensi: "Amalkan 3 saat Wait-Time dan *Think-Pair-Share*.", evidens: "✔ Pemilihan penjawab secara rawak (batang aiskrim).", matriks: ["with menepati objektif pelajaran", "mengikut pelbagai aras keupayaan murid/pembelajaran terbeza", "dari semasa ke semasa"] }
+                ]
+            },
+            {
+                id: "4.2.2", weightage: 5,
+                aspectTitle: "ASPEK 4.2: GURU SEBAGAI PENGAWAL",
+                fokus: "Kawalan suasana emosi dan susun atur bilik darjah bagi memastikan persekitaran yang positif and kondusif.",
+                subTitle: "4.2.2 GURU MENGAWAL SUASANA PEMBELAJARAN",
+                items: [
+                    { id: "a", label: "a. Mengawasi komunikasi murid", desc: "Tutur kata secara sihat.", mainDesc: "Guru memantau kesantunan dan adab murid ketika berinteraksi.", isu: "Murid mengejek atau menggunakan bahasa kesat ketika berbincang.", intervensi: "Teguran positif dan wujudkan kontrak kelas/adab menyoal.", evidens: "✔ Guru menegur laras bahasa murid secara berhemah.", matriks: ["secara berhemah/mengikut kesesuaian", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] },
+                    { id: "b", label: "b. Mengawasi perlakuan murid", desc: "Tingkah laku yang terurus.", mainDesc: "Pengurusan masalah disiplin/tingkah laku pasif dalam PdPc.", isu: "Sebilangan murid merayau atau bising di belakang kelas.", intervensi: "Gunakan teknik *proximity control* (berdiri dekat murid).", evidens: "✔ Guru memanggil nama and menghampiri meja murid.", matriks: ["secara berhemah/mengikut kesesuaian", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] },
+                    { id: "c", label: "c. Menyusun atur kedudukan murid", desc: "Susunan secara strategik.", mainDesc: "Susunan perabot kelas untuk memaksimumkan potensi interaksi.", isu: "Kedudukan kelas kekal tradisional untuk aktiviti berkumpulan.", intervensi: "Ubah suai meja kepada kumpulan atau 'U-shape' sesuai aktiviti.", evidens: "✔ Meja disusun menggalakkan kolaborasi bersemuka.", matriks: ["secara berhemah/mengikut kesesuaian", "secara menyeluruh meliputi semua murid", "mengikut keperluan aktiviti pembelajaran"] },
+                    { id: "d", label: "d. Suasana yang menyeronokkan", desc: "Persekitaran aktif & gembira.", mainDesc: "Mewujudkan elemen tarikan, 'energizer', atau persaingan sihat.", isu: "Suasana kelas lesu, sehala dan murid mengantuk.", intervensi: "Masukan elemen kuiz gamifikasi (Kahoot) atau Gallery Walk.", evidens: "✔ Sesi PdPc yang hidup diselangi respons aktif.", matriks: ["mengikut kesesuaian", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] }
+                ]
+            },
+            {
+                id: "4.3.1", weightage: 15,
+                aspectTitle: "ASPEK 4.3: GURU SEBAGAI PEMBIMBING",
+                fokus: "Guru menjadi pemudah cara (scaffolding) dengan memberi panduan tanpa memberi jawapan mutlak serta merta.",
+                subTitle: "4.3.1 GURU MEMBIMBING MURID SECARA PROFESIONAL",
+                items: [
+                    { id: "a", label: "a. Tunjuk ajar isi pelajaran", desc: "Menerangkan konsep / fakta.", mainDesc: "Panduan pemahaman konsep secara terarah dan jelas.", isu: "Penerangan terlalu mendatar tanpa perkaitan dengan logik akal murid.", intervensi: "Gunakan model pementoran 'I Do, We Do, You Do'.", evidens: "✔ Menggunakan analogi yang senang difahami murid.", matriks: ["mengikut keperluan/pelbagai aras keupayaan murid", "dengan betul dan tepat", "secara berhemah", "bersungguh-sungguh"] },
+                    { id: "b", label: "b. Tunjuk ajar kemahiran", desc: "Demonstrasi teknikal/aktiviti.", mainDesc: "Guru memodelkan cara melaksanakan sesuatu tugasan.", isu: "Murid gagal buat amali kerana arahan tidak ditunjukkan secara visual.", intervensi: "Guru membuat demonstrasi (modelling) sepenuhnya sebelum serah tugasan.", evidens: "✔ Tunjuk cara memegang radas eksperimen dengan selamat.", matriks: ["mengikut keperluan/pelbagai aras keupayaan murid", "dengan betul dan tepat", "secara berhemah", "bersungguh-sungguh"] },
+                    { id: "c", label: "c. Memandu membuat keputusan", desc: "Menyelesaikan masalah aktiviti.", mainDesc: "Memberi soalan cungkil (probing) agar murid jumpa solusi.", isu: "Guru terus menyuap jawapan sebaik sahaja murid berkata 'tak faham'.", intervensi: "Gunakan teknik menyoal dari asas hingga kompleks (Scaffolding).", evidens: "✔ Guru membimbing dengan soalan, 'Cuba semak ayat pertama tadi'.", matriks: ["mengikut keperluan/pelbagai aras keupayaan murid", "dengan betul and tepat", "secara berhemah", "bersungguh-sungguh"] },
+                    { id: "d", label: "d. Memanfaatkan sumber", desc: "Cara guna BBM/TMK.", mainDesc: "Guru membimbing cara menggunakan alatan bantu dengan optimum.", isu: "Chromebook diberi tetapi tiada panduan carian menyebabkan murid leka.", intervensi: "Beri arahan carian URL spesifik berserta masa yang terhad.", evidens: "✔ Murid diterangkan fungsi kamus digital sebelum mengguna.", matriks: ["mengikut keperluan/pelbagai aras keupayaan murid", "dengan betul dan tepat", "secara berhemah", "bersungguh-sungguh"] },
+                    { id: "e", label: "e. Menggabung/merentas isi", desc: "EMK / Merentas kurikulum.", mainDesc: "Mengaitkan pembelajaran dengan subjek lain atau nilai moral.", isu: "PdPc terlalu sempit dan tiada pengisian nilai sivik/global.", intervensi: "Rancang secara tersurat nilai murni yang mahu diselitkan dalam RPH.", evidens: "✔ Mengaitkan formula sains dengan pendidikan jasmani.", matriks: ["mengikut keperluan/pelbagai aras keupayaan murid", "dengan betul dan tepat", "secara berhemah", "bersungguh-sungguh"] }
+                ]
+            },
+            {
+                id: "4.4.1", weightage: 25,
+                aspectTitle: "ASPEK 4.4: GURU SEBAGAI PENDORONG (MINDA)",
+                fokus: "Merangsang pemikiran aras tinggi, keterlibatan, dan mengekalkan motivasi dalam persekitaran mencabar.",
+                subTitle: "4.4.1 MENDORONG MINDA MURID",
+                items: [
+                    { id: "a", label: "a. Merangsang murid berkomunikasi", desc: "Galakan bercakap/berhujah.", mainDesc: "Guru memberi pendorong agar murid berani mengeluarkan isi hati.", isu: "Murid takut memberi pendapat kerana asyik disalahkan.", intervensi: "Gunakan *Sentence Starters* di papan putih untuk murid mula hujah.", evidens: "✔ Murid memulakan ayat pembentangan dengan yakin.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "b", label: "b. Merangsang berkolaboratif", desc: "Dorongan kerja berpasukan.", mainDesc: "Memastikan semua ahli kumpulan memainkan peranan.", isu: "Kerja kumpulan dimonopoli oleh 1-2 orang murid pandai sahaja.", intervensi: "Laksanakan *Numbered Heads Together* atau strukturkan peranan ahli.", evidens: "✔ Semua ahli membentang bahagian masing-masing.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "c", label: "c. Mengemukakan soalan KBAT", desc: "Pemikiran kritis & kreatif.", mainDesc: "Menyediakan soalan KBAT semasa PdPc berbanding soalan fakta.", isu: "Soalan terhenti pada tahap mengingat dan memahami semata-mata.", intervensi: "Gunakan kata tugas 'Wajarkan', 'Ciptakan', 'Sejauh mana'.", evidens: "✔ Soalan: 'Apakah kesan jangka panjang jika hal ini berterusan?'", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "d", label: "d. Situasi menyelesaikan masalah", desc: "Peluang membuat keputusan.", mainDesc: "Memberi situasi simulasi untuk murid fikirkan penyelesaian.", isu: "Pengajaran terlalu linear tanpa unsur 'Dilema/Problem Based'.", intervensi: "Hadirkan satu situasi masalah mini di awal/pertengahan kelas.", evidens: "✔ Murid memilih teknik terbaik untuk projek berdasarkan kekangan kos.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "e", label: "e. Peluang murid memimpin", desc: "Empowerment murid.", mainDesc: "Mewakilkan kuasa memandu aktiviti kepada murid.", isu: "Jawatan ketua asyik diberi kepada murid cemerlang yang sama.", intervensi: "Giliran menjadi 'Ketua Kumpulan' untuk setiap aktiviti kecil.", evidens: "✔ Murid aras rendah diberi tanggungjawab sebagai pemantau bahan.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "f", label: "f. Galakan mengemukakan soalan", desc: "Mewujudkan inkuiri.", mainDesc: "Mendorong murid menjadi pihak yang menanya.", isu: "Bila guru tanya 'Ada soalan?', kelas senyap sunyi.", intervensi: "Gunakan *Parking Lot* atau *Exit Ticket* di mana murid WAJIB tanya 1 soalan.", evidens: "✔ Murid menampal *sticky notes* soalan kemusykilan.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] },
+                    { id: "g", label: "g. Pengetahuan kendiri", desc: "Pembelajaran terarah kendiri.", mainDesc: "Galakan mencari info sendiri tanpa bergantung 100% pada guru.", isu: "Guru menulis semua isi penting di papan tanpa ruang carian.", intervensi: "Beri 5 minit untuk murid rujuk kamus/buku sebelum bincang.", evidens: "✔ Murid mencari definisi perkataan secara kendiri.", matriks: ["berdasarkan objektif pelajaran", "mengikut pelbagai aras keupayaan murid", "dari semasa ke semasa"] }
+                ]
+            },
+            {
+                id: "4.4.2", weightage: 5,
+                aspectTitle: "ASPEK 4.4: GURU SEBAGAI PENDORONG (EMOSI)",
+                fokus: "Penekanan pada aspek motivasi intrinsik dan kesediaan psikologi murid.",
+                subTitle: "4.4.2 MENDORONG EMOSI MURID",
+                items: [
+                    { id: "a", label: "a. Memberi pujian/galakan", desc: "Kepada tingkah laku positif.", mainDesc: "Peneguhan positif terhadap sebarang percubaan murid.", isu: "Pujian sekadar 'Bagus' secara umum.", intervensi: "Beri pujian spesifik (Specific Praise).", evidens: "✔ 'Cikgu suka cara kamu menyusun ayat ini, sangat kemas.'", matriks: ["secara berhemah", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] },
+                    { id: "b", label: "b. Memberi penghargaan", desc: "Reward sistem / sijil.", mainDesc: "Pemberian sistem token atau tepukan kepada hasil kerja bernas.", isu: "Hasil pembentangan berlalu begitu sahaja tanpa 'closure' yang diraikan.", intervensi: "Laksanakan *Wow Board* atau cop bintang.", evidens: "✔ Murid mendapat token stiker atas kejayaan siapkan tugasan.", matriks: ["secara berhemah", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] },
+                    { id: "c", label: "c. Keyakinan memberi respons", desc: "Wujudkan 'Safe Space'.", mainDesc: "Membuat murid rasa selamat walaupun memberikan jawapan salah.", isu: "Guru menolak terus jawapan salah and menyuruh murid duduk.", intervensi: "Gunakan teknik menampung jawapan. Raikan keberanian mencuba.", evidens: "✔ 'Percubaan yang baik. Mari kita perhalusi sikit lagi...'", matriks: ["secara berhemah", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] },
+                    { id: "d", label: "d. Prihatin keperluan murid", desc: "Keprihatinan fizikal/mental.", mainDesc: "Peka dengan keadaan kesihatan, lapar, atau emosi sedih murid.", isu: "Guru abaikan murid yang muram atau tidur di belakang kelas.", intervensi: "Dekati murid tersebut secara tertutup (privasi) tanpa memalukan.", evidens: "✔ Guru menanyakan keadaan kesihatan murid yang tidak aktif.", matriks: ["secara berhemah", "secara menyeluruh meliputi semua murid", "dari semasa ke semasa"] }
+                ]
+            },
+            {
+                id: "4.5.1", weightage: 10,
+                aspectTitle: "ASPEK 4.5: GURU SEBAGAI PENILAI",
+                fokus: "Pengukuran formatif dan maklum balas berterusan bagi menjamin ketercapaian objektif pembelajaran.",
+                subTitle: "4.5.1 GURU MELAKSANAKAN PENILAIAN",
+                items: [
+                    { id: "a", label: "a. Menggunakan pelbagai kaedah", desc: "Lisan, Pemerhatian, Penulisan.", mainDesc: "Pentaksiran PBD selari dengan RPH.", isu: "Guru tidak mempunyai borang catatan PBD yang aktif semasa mengajar.", intervensi: "Gunakan borang senarai semak/transit secara terus (real-time).", evidens: "✔ Murid diuji dengan kuiz Plickers/Whiteboard Mini.", matriks: ["berdasarkan objektif pelajaran", "mengikut arahan pelaksanaan pentaksiran yang berkuat kuasa/ketetapan kurikulum", "secara menyeluruh kepada semua murid", "dari semasa ke semasa"] },
+                    { id: "b", label: "b. Aktiviti pemulihan/pengayaan", desc: "Soalan berdasarkan aras.", mainDesc: "Tugasan dibezakan bergantung kepada pencapaian fasa tadi.", isu: "Semua murid buat latihan sama, murid lemah terus tercicir.", intervensi: "Sediakan *Tiered Assignment* (Lembaran Kerja Tahap 1, 2, 3).", evidens: "✔ Murid cemerlang bantu murid lemah selepas siap kerja pengayaan.", matriks: ["berdasarkan objektif pelajaran", "mengikut arahan pelaksanaan pentaksiran yang berkuat kuasa/ketetapan kurikulum", "secara menyeluruh kepada semua murid", "dari semasa ke semasa"] },
+                    { id: "c", label: "c. Latihan/Tugasan berkaitan", desc: "Praktis pengukuhan.", mainDesc: "Memberikan latihan yang berkualiti untuk pengukuhan di rumah/kelas.", isu: "Latihan terlalu banyak sehingga tidak sempat disemak guru.", intervensi: "Fokus kepada kualiti soalan KBAT, bukan sekadar jumlah soalan.", evidens: "✔ 3 soalan berfokus disiapkan di dalam kelas.", matriks: ["berdasarkan objektif pelajaran", "mengikut ketetapan kurikulum", "secara menyeluruh kepada semua murid", "dari semasa ke semasa"] },
+                    { id: "d", label: "d. Membuat refleksi PdPc", desc: "Refleksi bermakna.", mainDesc: "Catatan hasil dapatan pembelajaran selepas PdPc selesai.", isu: "Refleksi bersifat umum 'PdPc berjalan lancar'.", intervensi: "Tulis bilangan/peratusan murid capai objektif dan cadangan susulan.", evidens: "✔ '25/30 murid menguasai pendaraban. 5 orang diberi bimbingan khas'.", matriks: ["berdasarkan objektif pelajaran", "mengikut arahan pelaksanaan pentaksiran yang berkuat kuasa/ketetapan kurikulum", "secara menyeluruh kepada semua murid", "dari semasa ke semasa"] },
+                    { id: "e", label: "e. Menyemak hasil kerja", desc: "Penandaan buku latihan.", mainDesc: "Pembetulan berserta maklum balas membina.", isu: "Buku disemak hanya dengan cop/tanda (/) tanpa pembetulan ejaan.", intervensi: "Tulis komen spesifik mengenai ralat murid pada buku kerja.", evidens: "✔ Terdapat komen pembetulan pada struktur ayat murid.", matriks: ["berdasarkan objektif pelajaran", "mengikut ketetapan kurikulum", "secara menyeluruh kepada semua murid", "dari semasa ke semasa"] }
+                ]
+            },
+            {
+                id: "4.6.1", weightage: 20,
+                aspectTitle: "ASPEK 4.6: MURID PEMBELAJAR AKTIF",
+                fokus: "Ini adalah hasil/impak akhir (outcome). Murid menjadi subjek utama yang menggerakkan aktiviti hasil dari kawalan dan dorongan guru.",
+                subTitle: "4.6.1 MURID MELIBATKAN DIRI SECARA AKTIF",
+                items: [
+                    { id: "a", label: "a. Memberi Respons", desc: "Fokus respons & isyarat.", mainDesc: "Tindak balas murid semasa di soal guru.", isu: "Hanya segelintir murid yang sama mengangkat tangan.", intervensi: "Gunakan kaedah *Choral Response* atau *Traffic Light*.", evidens: "✔ Majoriti murid mengangkat ibu jari bersetuju dengan kenyataan guru.", matriks: ["selaras dengan objektif pelajaran", "dengan yakin", "secara berhemah"], isPercentageType: true },
+                    { id: "b", label: "b. Berkomunikasi", desc: "Interaksi antara rakan.", mainDesc: "Kelancaran murid bercakap dalam kelas dan kumpulan.", isu: "Suasana senyap/pasif semasa aktiviti *Think-Pair-Share*.", intervensi: "Beri kad giliran bercakap (Token Talk).", evidens: "✔ Perbincangan meja bulat wujud saling maklum balas.", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true },
+                    { id: "c", label: "c. Kolaboratif", desc: "Semangat pasukan.", mainDesc: "Kemahiran murid mengurus ahli kumpulan.", isu: "Murid bergaduh atau buat hal masing-masing dalam kumpulan.", intervensi: "Ajar kemahiran sosial kumpulan sebelum memulakan aktiviti.", evidens: "✔ Murid membahagikan tugas secara adil tanpa paksaan.", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true },
+                    { id: "d", label: "d. Respons KBAT", desc: "Tahap kritis jawapan.", mainDesc: "Pemikiran luar kotak and kritikal semasa memberi idea.", isu: "Jawapan murid terlalu lurus bendul/dihafal buku teks.", intervensi: "Cabarkan jawapan murid dengan 'Apa kata kalau...?'", evidens: "✔ Murid memberikan pelbagai justifikasi kenapa teori A lebih baik.", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true },
+                    { id: "e", label: "e. Mengemukakan soalan", desc: "Bukan guru menyoal.", mainDesc: "Inisiatif murid menjana soalan dari keraguan mereka.", isu: "Murid takut dianggap bodoh jika menyoal.", intervensi: "Puji mana-mana murid yang memulakan soalan (No wrong question).", evidens: "✔ 'Cikgu, adakah cara alternatif untuk selesaikan kira-kira ini?'", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true },
+                    { id: "f", label: "f. Mengaitkan dengan kehidupan", desc: "Nilai realiti/global.", mainDesc: "Kemampuan murid menampakkan ilmu di realiti.", isu: "Murid tak faham untuk apa belajar sesuatu formula.", intervensi: "Minta murid berikan contoh pengalaman sendiri.", evidens: "✔ Murid ceritakan isu perparitan rumah dengan topik resapan.", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true },
+                    { id: "g", label: "g. Membuat keputusan", desc: "Penyelesaian dilema.", mainDesc: "Keupayaan murid membuat pilihan berserta justifikasi rasional.", isu: "Murid bergantung 100% pada pilihan guru.", intervensi: "Sediakan senario *A vs B*.", evidens: "✔ Murid sepakat memilih cara C atas faktor jimat masa.", matriks: ["selaras dengan objektif pelajaran", "with yakin", "secara berhemah/bersungguh-sungguh"], isPercentageType: true }
+                ]
+            }
+        ];
+
+        // --- STATE PENGURUSAN APP ---
+        let activeAspectId = "4.1.1";
+        let expandedItems = {};
+        let scores = {};
+        let notesState = {}; // Membawa catatan bertulis pengguna ke semua aspek
+        
+        let formState = {
+            sekolah: '', guru: '', penilai: '', tarikh: '', subjek: '', kelas: ''
+        };
+
+        function initApp() {
+            setAspect(activeAspectId);
+        }
+
+        function updateForm(field, value) {
+            formState[field] = value;
+        }
+
+        function updateNote(aspectId, itemId, value) {
+            notesState[`${aspectId}-${itemId}`] = value;
+        }
+
+        function setAspect(aspectId) {
+            activeAspectId = aspectId;
+            const currentAspect = pdpcData.find(a => a.id === aspectId);
+            expandedItems = {};
+            
+            if (currentAspect) {
+                currentAspect.items.forEach((item, idx) => {
+                    if (idx === 0) expandedItems[item.id] = true;
+                    if (!scores[`${activeAspectId}-${item.id}`]) {
+                        scores[`${activeAspectId}-${item.id}`] = ""; 
+                    }
+                });
+            }
+            render();
+        }
+
+        function toggleItem(itemId) {
+            expandedItems[itemId] = !expandedItems[itemId];
+            render();
+        }
+
+        function handleScoreChange(itemId, scoreValue) {
+            scores[`${activeAspectId}-${itemId}`] = scoreValue;
+            render();
+        }
+
+        function getTafsiranTeknikal(aspectId, score, isPercentageType) {
+            if (!score) return "Sila pilih skor untuk melihat tafsiran teknikal.";
+
+            if (isPercentageType) { 
+                switch(score) {
+                    case "4": return "Pelibatan 90%-100% murid (50%-100% untuk KBAT/Soal) DAN memenuhi semua perkara (ii, iii, iv).";
+                    case "3": return "Pelibatan 80%-89% murid DAN memenuhi sekurang-kurangnya 2 perkara.";
+                    case "2": return "Pelibatan 50%-79% murid DAN memenuhi sekurang-kurangnya 1 perkara.";
+                    case "1": return "Pelibatan kurang dari tahap atas DAN memenuhi sekurang-kurangnya 1 perkara.";
+                    case "0": return "Tidak memenuhi mana-mana perkara di atas.";
+                    default: return "";
+                }
+            }
+
+            const isFourItems = (aspectId === "4.3.1" || aspectId === "4.5.1");
+            if (isFourItems) {
+                switch(score) {
+                    case "4": return "Mengambil kira semua EMPAT (4) perkara secara konsisten.";
+                    case "3": return "Mengambil kira mana-mana TIGA (3) perkara.";
+                    case "2": return "Mengambil kira mana-mana DUA (2) perkara.";
+                    case "1": return "Mengambil kira mana-mana SATU (1) perkara.";
+                    case "0": return "Tidak mengambil kira mana-mana perkara.";
+                    default: return "";
+                }
+            } else { 
+                switch (score) {
+                    case "4": return "Mengambil kira semua TIGA (3) perkara (i, ii, dan iii) secara konsisten.";
+                    case "3": return "Mengambil kira perkara (i) dan (ii) ATAU (i) dan (iii).";
+                    case "2": return "Mengambil kira perkara (ii) dan (iii).";
+                    case "1": return "Mengambil kira mana-mana SATU (1) perkara.";
+                    case "0": return "Tidak mengambil kira mana-mana perkara.";
+                    default: return "";
+                }
+            }
+        }
+
+        function getDynamicPenambahbaikan(item, score) {
+            if (!score) return "Pilih skor di sebelah kanan untuk melihat cadangan tindakan penambahbaikan khusus.";
+            if (item.penambahbaikanDinamic && item.penambahbaikanDinamic[score]) {
+                return item.penambahbaikanDinamic[score];
+            }
+            switch (score) {
+                case "4": return "Amalan terbaik dan konsisten. Kekalkan amalan pedagogi ini dan jadikan rujukan kepada ahli panitia yang lain.";
+                case "3": return "Pelaksanaan pada tahap baik. Bimbingan memfokuskan kepada perincian halus (kelancaran masa/sasaran murid) untuk impak maksimum.";
+                case "2": return "Pelaksanaan berskala sederhana. Bimbingan susulan (coaching) diperlukan segera agar fokus tindakan lebih jelas dan sistematik.";
+                case "1": return "Berlaku di peringkat permukaan sahaja. Memerlukan intervensi berstruktur bersama SISC+/Ketua Panitia bagi membetulkan kesilapan asas.";
+                case "0": return "Tiada tindakan dikesan. Perlu siasatan punca (pengetahuan/sikap) dan bimbingan/teguran mandatori perlu direkodkan.";
+                default: return "";
+            }
+        }
+
+        function calculateRumusanData() {
+            let totalWeightedScore = 0;
+            const rumusanRows = pdpcData.map(asp => {
+                let totalScoreItems = 0;
+                let maxScoreItems = asp.items.length * 4;
+                let hasSelected = false;
+                
+                asp.items.forEach(item => {
+                    const scoreStr = scores[`${asp.id}-${item.id}`];
+                    if (scoreStr !== undefined && scoreStr !== null && scoreStr !== "") {
+                        hasSelected = true;
+                        const score = parseInt(scoreStr);
+                        if (!isNaN(score)) totalScoreItems += score;
+                    }
+                });
+
+                let subScorePercent = hasSelected ? (totalScoreItems / maxScoreItems) * asp.weightage : 0;
+                totalWeightedScore += subScorePercent;
+
+                return {
+                    id: asp.id,
+                    max: asp.weightage.toFixed(2),
+                    score: hasSelected ? subScorePercent.toFixed(2) : ""
+                };
+            });
+
+            let taraf = "";
+            let colorClass = "";
+            if (totalWeightedScore >= 85) { taraf = "CEMERLANG"; colorClass = "text-green-700 bg-green-50 border-green-200"; }
+            else if (totalWeightedScore >= 70) { taraf = "BAIK"; colorClass = "text-blue-700 bg-blue-50 border-blue-200"; }
+            else if (totalWeightedScore >= 55) { taraf = "SEDERHANA"; colorClass = "text-yellow-700 bg-yellow-50 border-yellow-200"; }
+            else { taraf = "PERLU TINDAKAN SEGERA"; colorClass = "text-red-700 bg-red-50 border-red-200"; }
+
+            let anySelected = Object.values(scores).some(s => s !== "" && s !== undefined && s !== null);
+            if (!anySelected) {
+                taraf = "TIADA SKOR";
+            }
+
+            return { rows: rumusanRows, total: totalWeightedScore.toFixed(2), taraf, colorClass, anySelected };
+        }
+
+        // --- PENOLONG PEMBINAAN LAPORAN PDF TEKSTUAL (100% BEBAS MASALAH BLANK & MEMPUNYAI HAK CIPTA) ---
+        let currentPDFType = 'penuh';
+
+        function downloadPDF(type) {
+            currentPDFType = type;
+            const modal = document.getElementById('pdf-preview-modal');
+            const previewContent = document.getElementById('pdf-preview-content');
+
+            let pdfContent = `
+                <div style="text-align: center; border-bottom: 3px solid #1e293b; padding-bottom: 15px; margin-bottom: 25px;">
+                    <h1 style="font-size: 20px; font-weight: 800; text-transform: uppercase; margin: 0; color: #0f172a; letter-spacing: 0.5px; font-family: Arial, sans-serif;">INSTRUMEN STANDARD 4 SKPM KUALITI@SEKOLAH</h1>
+                    <p style="font-size: 11px; color: #64748b; margin: 5px 0 0 0; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; font-family: Arial, sans-serif;">LAPORAN ${type === 'rumusan' ? 'RUMUSAN RINGKAS' : 'PENUH'} PENCERAPAN PDPC</p>
+                </div>
+                
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 11px; background-color: #f8fafc; border: 1px solid #e2e8f0; table-layout: fixed; font-family: Arial, sans-serif;">
+                    <tr>
+                        <td style="padding: 10px; width: 50%; border: 1px solid #e2e8f0; border-top: none; border-left: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Nama Sekolah</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.sekolah || '-'}</span>
+                        </td>
+                        <td style="padding: 10px; width: 50%; border: 1px solid #e2e8f0; border-top: none; border-right: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Tarikh / Masa</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.tarikh || '-'}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px; border: 1px solid #e2e8f0; border-left: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Nama Guru Dicerap</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.guru || '-'}</span>
+                        </td>
+                        <td style="padding: 10px; border: 1px solid #e2e8f0; border-right: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Mata Pelajaran</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.subjek || '-'}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px; border: 1px solid #e2e8f0; border-bottom: none; border-left: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Nama Pegawai Mencerap</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.penilai || '-'}</span>
+                        </td>
+                        <td style="padding: 10px; border: 1px solid #e2e8f0; border-bottom: none; border-right: none; overflow: hidden; word-wrap: break-word;">
+                            <strong style="color: #64748b; text-transform: uppercase; font-size: 9px; display: block; margin-bottom: 2px;">Kelas</strong>
+                            <span style="font-size: 12px; font-weight: bold; color: #0f172a;">${formState.kelas || '-'}</span>
+                        </td>
+                    </tr>
+                </table>
+            `;
+
+            if (type === 'penuh') {
+                pdfContent += `<h2 style="font-size: 13px; font-weight: 800; background-color: #0f172a; color: #ffffff; padding: 10px; margin-bottom: 20px; border-radius: 6px; text-align: center; text-transform: uppercase; letter-spacing: 0.5px; font-family: Arial, sans-serif;">BUTIRAN PENSKORAN ASPEK</h2>`;
+                pdpcData.forEach(asp => {
+                    pdfContent += `
+                    <div style="margin-bottom: 25px; page-break-inside: avoid; font-family: Arial, sans-serif;">
+                        <div style="font-weight: 800; font-size: 11px; color: #1e3a8a; background-color: #eff6ff; padding: 10px; border-left: 4px solid #2563eb; border-radius: 0 6px 6px 0;">
+                            ${asp.id} - ${asp.aspectTitle.replace('ASPEK ','')}
+                        </div>
+                        <table style="width: 100%; font-size: 10px; border-collapse: collapse; margin-top: 8px; table-layout: fixed;">
+                            <thead>
+                                <tr style="background-color: #f1f5f9; color: #475569; border-bottom: 1px solid #cbd5e1;">
+                                    <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: left; width: 45%;">Standard / Sub Aspek</th>
+                                    <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; width: 15%;">Skor</th>
+                                    <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: left; width: 40%;">Catatan Tindakan Penambahbaikan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                    `;
+                    asp.items.forEach(item => {
+                        const score = scores[`${asp.id}-${item.id}`] || "Belum Dinilai";
+                        const catatan = getDynamicPenambahbaikan(item, scores[`${asp.id}-${item.id}`]);
+                        const userNote = notesState[`${asp.id}-${item.id}`] || "";
+                        
+                        let scoreColor = '#64748b';
+                        let rowBg = '#ffffff';
+                        if (score === '4' || score === '3') { scoreColor = '#16a34a'; rowBg = '#f0fdf4/20'; }
+                        else if (score === '2') { scoreColor = '#ca8a04'; rowBg = '#fef3c7/20'; }
+                        else if (score === '1' || score === '0') { scoreColor = '#dc2626'; rowBg = '#fef2f2/20'; }
+                        
+                        pdfContent += `
+                            <tr style="background-color: ${rowBg}; border-bottom: 1px solid #cbd5e1;">
+                                <td style="border: 1px solid #cbd5e1; padding: 8px; word-wrap: break-word; vertical-align: top;">
+                                    <strong style="color: #0f172a;">${item.label}</strong>
+                                    <p style="color: #64748b; font-size: 9px; margin: 3px 0 0 0; line-height: 1.25;">${item.mainDesc}</p>
+                                </td>
+                                <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; font-size: 12px; color: ${scoreColor}; vertical-align: middle;">${score}</td>
+                                <td style="border: 1px solid #cbd5e1; padding: 8px; color: #334155; font-style: italic; line-height: 1.3; word-wrap: break-word; vertical-align: top;">
+                                    <div>${score === 'Belum Dinilai' ? '-' : catatan}</div>
+                                    ${userNote ? `<div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed #cbd5e1; font-weight: bold; color: #0f172a; font-style: normal;">Catatan Khas: ${userNote}</div>` : ''}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    pdfContent += `</tbody></table></div>`;
+                });
+            }
+
+            const rData = calculateRumusanData();
+            pdfContent += `
+                <div style="margin-top: 25px; page-break-inside: avoid; font-family: Arial, sans-serif;">
+                    <div style="background-color: #1e3a8a; color: #ffffff; font-weight: 800; padding: 10px; text-align: center; text-transform: uppercase; font-size: 11px; border-radius: 6px 6px 0 0; letter-spacing: 0.5px;">
+                        RUMUSAN SKOR KESELURUHAN (STANDARD 4)
+                    </div>
+                    <table style="width: 100%; font-size: 10px; border-collapse: collapse; border: 1px solid #cbd5e1; table-layout: fixed;">
+                        <thead>
+                            <tr style="background-color: #f1f5f9; color: #475569; border-bottom: 2px solid #cbd5e1;">
+                                <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; width: 33%;">SUB ASPEK</th>
+                                <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; width: 33%;">SKOR MAKSIMUM</th>
+                                <th style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; width: 34%;">PENCAPAIAN (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rData.rows.map(row => `
+                                <tr>
+                                    <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; color: #0f172a;">${row.id}</td>
+                                    <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; color: #475569;">${row.max}</td>
+                                    <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; color: #2563eb; font-size: 11px;">${row.score || '-'}</td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background-color: #f8fafc; font-weight: 800; border-top: 2px solid #cbd5e1; color: #0f172a;">
+                                <td style="border: 1px solid #cbd5e1; padding: 10px; text-align: right;">JUMLAH SKOR KESELURUHAN</td>
+                                <td style="border: 1px solid #cbd5e1; padding: 10px; text-align: center;">100.00</td>
+                                <td style="border: 1px solid #cbd5e1; padding: 10px; text-align: center; font-size: 14px; color: #1d4ed8;">${rData.total}%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <div style="padding: 15px; text-align: center; background-color: #f8fafc; border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 6px 6px;">
+                        <div style="font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: 800; tracking: 1px; margin-bottom: 4px;">Taraf Pencapaian PdPc</div>
+                        <div style="font-size: 18px; font-weight: 900; text-transform: uppercase; color: #1e3a8a; letter-spacing: 0.5px;">${rData.taraf}</div>
+                    </div>
+                </div>
+                
+                <div style="text-align: center; font-size: 10px; color: #94a3b8; font-weight: bold; margin-top: 35px; border-top: 1px dashed #e2e8f0; padding-top: 10px; font-family: Arial, sans-serif;">
+                    Developed by : shellsia yap PPD Ranau
+                </div>
+            `;
+
+            // Suntik isi ke dalam bekas pratinjau modal
+            previewContent.innerHTML = pdfContent;
+
+            // Paparkan modal pratinjau di skrin
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePreviewModal() {
+            const modalElement = document.getElementById('pdf-preview-modal');
+            modalElement.classList.add('hidden');
+        }
+
+        function printNative() {
+            window.print();
+        }
+
+        // --- RENDER UTAMA ---
+        function render() {
+            const aspect = pdpcData.find(a => a.id === activeAspectId) || pdpcData[0];
+            const appDiv = document.getElementById('app');
+            const sidebarMenu = document.getElementById('sidebar-menu');
+
+            // --- BINA SIDEBAR KIRI (PILIH ASPEK) ---
+            sidebarMenu.innerHTML = pdpcData.map(asp => `
+                <button onclick="setAspect('${asp.id}')" class="w-full text-left p-3 rounded-lg text-sm transition-all flex items-start group ${asp.id === activeAspectId ? 'bg-green-50 border border-green-300 shadow-sm' : 'border border-transparent hover:bg-slate-100 hover:border-slate-200'}">
+                    <i data-lucide="${asp.id === activeAspectId ? 'check-circle' : 'circle'}" class="w-4 h-4 mr-3 mt-0.5 flex-shrink-0 ${asp.id === activeAspectId ? 'text-green-600' : 'text-slate-400 group-hover:text-green-500'}"></i>
+                    <div class="flex-1">
+                        <div class="font-bold ${asp.id === activeAspectId ? 'text-green-800' : 'text-slate-700'}">${asp.id}</div>
+                        <div class="text-[11px] leading-tight mt-0.5 ${asp.id === activeAspectId ? 'text-green-600 font-medium' : 'text-slate-500'}">${asp.aspectTitle.replace("ASPEK ", "")}</div>
+                    </div>
+                </button>
+            `).join('');
+
+            // Pilihan Aspek Untuk Mobile (Dropdown Fallback)
+            const aspectOptionsHtml = pdpcData.map(asp => `
+                <option value="${asp.id}" ${asp.id === activeAspectId ? 'selected' : ''}>
+                    ${asp.id} - ${asp.aspectTitle.replace("ASPEK ", "")}
+                </option>
+            `).join('');
+
+            const itemsHtml = aspect.items.map((item, index) => {
+                const isExpanded = expandedItems[item.id];
+                const currentScore = scores[`${activeAspectId}-${item.id}`] || "";
+                
+                const evidensHtml = item.evidens.split('\n').map(line => {
+                    const content = line.replace('✔', '').trim();
+                    return line.includes('✔') 
+                        ? `<p class="flex items-start"><span class="text-green-600 font-bold mr-2">✔</span><span>${content}</span></p>`
+                        : `<p class="flex items-start"><span>${line}</span></p>`;
+                }).join('');
+
+                let actionBoxClass = "bg-gray-50 border-gray-200 text-gray-500";
+                let iconColorClass = "text-gray-400";
+                if (currentScore) {
+                    iconColorClass = "text-current";
+                    if (currentScore === "4" || currentScore === "3") { actionBoxClass = "bg-[#f0fdf4] border-green-200 text-green-800"; } 
+                    else if (currentScore === "2") { actionBoxClass = "bg-[#fffbeb] border-yellow-200 text-yellow-800"; } 
+                    else { actionBoxClass = "bg-[#fef2f2] border-red-200 text-red-800"; }
+                }
+
+                let matrixHtml = "";
+                if (item.isPercentageType) { matrixHtml += `<li class="font-bold text-blue-800">i. % Pelibatan murid berdasar tahap</li>`; }
+                matrixHtml += item.matriks.map((m, mIndex) => {
+                    const prefix = item.isPercentageType ? ['ii.', 'iii.', 'iv.', 'v.'][mIndex] : ['i.', 'ii.', 'iii.', 'iv.', 'v.'][mIndex];
+                    return `<li>${prefix} ${m}</li>`;
+                }).join('');
+
+                return `
+                <div class="grid grid-cols-12 border-b border-gray-200 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/30'}">
+                    <div class="col-span-12 lg:col-span-3 p-4">
+                        <h4 class="font-bold text-sm text-[#3b82f6] leading-tight">${item.label}</h4>
+                        <p class="text-xs text-gray-500 mt-1">${item.desc}</p>
+                    </div>
+
+                    <div class="col-span-12 lg:col-span-6 p-4 lg:border-l lg:border-r border-gray-200">
+                        <p class="text-sm font-semibold text-gray-800 mb-3">${item.mainDesc}</p>
+                        <button onclick="toggleItem('${item.id}')" class="flex items-center text-sm text-blue-600 hover:text-blue-800 font-medium bg-blue-50/50 px-2 py-1 rounded w-full text-left transition-colors">
+                            <i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 mr-1"></i> Lihat Penjelasan Terperinci & Isu Lazim
+                        </button>
+
+                        ${isExpanded ? `
+                        <div class="mt-3 space-y-4 border border-gray-200 rounded-lg p-4 bg-white shadow-sm animate-fade-in">
+                            <p class="text-sm text-gray-700 leading-relaxed"><span class="font-bold text-red-600">Isu Lazim: </span>${item.isu}</p>
+                            <p class="text-sm text-gray-700 leading-relaxed"><span class="font-bold text-blue-700">Intervensi SISC+/MLT: </span>${item.intervensi}</p>
+                            <div class="bg-[#f0f9ff] border-l-4 border-blue-500 p-3 rounded-r">
+                                <h5 class="font-bold text-sm text-gray-800 mb-2">Contoh Evidens (Kriteria Kejayaan Berbilang Aras):</h5>
+                                <div class="text-sm text-gray-700 space-y-1">${evidensHtml}</div>
+                            </div>
+                            <div class="rounded p-3 text-sm mt-4 flex items-start border transition-colors duration-500 ${actionBoxClass}">
+                                <i data-lucide="edit-3" class="w-4 h-4 mr-2 mt-0.5 flex-shrink-0 ${iconColorClass}"></i>
+                                <div class="flex-1">
+                                    <span class="font-bold block mb-1 uppercase text-xs tracking-wider opacity-80 flex items-center justify-between">
+                                        <span>Tindakan Penambahbaikan:</span>
+                                        ${currentScore ? `<span class="bg-white/50 px-2 py-0.5 rounded shadow-sm text-[10px]">Skor ${currentScore} dipilih</span>` : ''}
+                                    </span>
+                                    <span class="leading-relaxed">${getDynamicPenambahbaikan(item, currentScore)}</span>
+                                </div>
+                            </div>
+                            <div class="mt-4 relative">
+                                <div class="absolute top-3 left-3 text-yellow-500">✍️</div>
+                                <textarea oninput="updateNote('${activeAspectId}', '${item.id}', this.value)" class="w-full border border-gray-300 rounded-lg p-3 pl-10 text-sm focus:ring-2 focus:ring-blue-200 focus:border-blue-400 outline-none text-gray-600 min-h-[80px] resize-y" placeholder="Taipkan catatan / bimbingan susulan spesifik di sini...">${notesState[`${activeAspectId}-${item.id}`] || ''}</textarea>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="col-span-12 lg:col-span-3 p-4 bg-[#f8fafc]">
+                        <select onchange="handleScoreChange('${item.id}', this.value)" class="w-full border-2 rounded-lg p-2 text-sm font-bold focus:outline-none focus:ring-2 mb-4 bg-white transition-colors cursor-pointer ${currentScore ? 'border-blue-500 text-blue-800 focus:ring-blue-200' : 'border-gray-300 text-gray-500 focus:border-blue-400 focus:ring-blue-100'}">
+                            <option value="" ${currentScore === '' ? 'selected' : ''}>-- Pilih Skor --</option>
+                            <option value="4" ${currentScore === '4' ? 'selected' : ''}>Skor 4 (Cemerlang)</option>
+                            <option value="3" ${currentScore === '3' ? 'selected' : ''}>Skor 3 (Baik)</option>
+                            <option value="2" ${currentScore === '2' ? 'selected' : ''}>Skor 2 (Sederhana)</option>
+                            <option value="1" ${currentScore === '1' ? 'selected' : ''}>Skor 1 (Lemah)</option>
+                            <option value="0" ${currentScore === '0' ? 'selected' : ''}>Skor 0 (Tiada)</option>
+                        </select>
+                        <div class="border border-[#bfdbfe] bg-[#eff6ff] rounded shadow-sm p-3 hidden lg:block">
+                            <h5 class="font-bold text-[11px] text-gray-600 mb-2 uppercase tracking-wider">Matriks SKPMG2 Diekstrak:</h5>
+                            <ul class="text-xs text-gray-700 space-y-1.5 mb-4 leading-tight">${matrixHtml}</ul>
+                            ${currentScore ? `
+                            <div class="bg-white border border-blue-200 rounded p-2 text-xs shadow-sm animate-fade-in">
+                                <div class="font-bold text-[#1e3a8a] mb-1 flex items-center">
+                                    <i data-lucide="check" class="w-3 h-3 mr-1 text-blue-600"></i> TAFSIRAN SKOR ${currentScore}:
+                                </div>
+                                <p class="text-gray-700 leading-relaxed">${getTafsiranTeknikal(activeAspectId, currentScore, item.isPercentageType)}</p>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            const rData = calculateRumusanData();
+            const rumusanHtml = `
+                <div class="mt-8 border border-gray-300 rounded-md shadow-sm overflow-hidden bg-white">
+                    <div class="bg-blue-800 text-white font-bold p-3 text-center uppercase tracking-wide text-sm">
+                        RUMUSAN SKOR KESELURUHAN (STANDARD 4)
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm border-collapse min-w-[600px]">
+                            <thead>
+                                <tr class="bg-gray-100 text-gray-700">
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">SUB ASPEK</th>
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">SKOR MAKSIMUM</th>
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">SKOR (%)</th>
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">TARAF PDP</th>
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">JULAT SKOR (%)</th>
+                                    <th class="border border-gray-300 p-2 text-center w-1/6">SKOR PDP (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rData.rows.map((row, i) => `
+                                <tr>
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-gray-700">${row.id}</td>
+                                    <td class="border border-gray-300 p-2 text-center">${row.max}</td>
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-blue-700">${row.score}</td>
+                                    ${i === 0 ? `
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-green-700" rowspan="2">CEMERLANG</td>
+                                    <td class="border border-gray-300 p-2 text-center" rowspan="2">85.00 - 100</td>
+                                    <td class="border border-gray-300 p-2 text-center align-middle text-3xl font-black ${rData.colorClass}" rowspan="8">
+                                        ${rData.total > 0 ? rData.total + '%' : '-'}
+                                        <div class="text-sm font-bold mt-2">${rData.taraf}</div>
+                                    </td>
+                                    ` : i === 2 ? `
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-blue-700" rowspan="2">BAIK</td>
+                                    <td class="border border-gray-300 p-2 text-center" rowspan="2">70.00 - 84.99</td>
+                                    ` : i === 4 ? `
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-yellow-600" rowspan="2">SEDERHANA</td>
+                                    <td class="border border-gray-300 p-2 text-center" rowspan="2">55.00 - 69.99</td>
+                                    ` : i === 6 ? `
+                                    <td class="border border-gray-300 p-2 text-center font-bold text-red-600" rowspan="2">PERLU TINDAKAN<br>SEGERA</td>
+                                    <td class="border border-gray-300 p-2 text-center" rowspan="2">0 - 54.99</td>
+                                    ` : ''}
+                                </tr>
+                                `).join('')}
+                                <tr class="bg-gray-100 font-bold text-gray-800">
+                                    <td class="border border-gray-300 p-2 text-right">JUMLAH SKOR</td>
+                                    <td class="border border-gray-300 p-2 text-center">100.00</td>
+                                    <td class="border border-gray-300 p-2 text-center text-blue-800 text-lg">${rData.total}</td>
+                                    <td class="border border-gray-300 p-2 bg-gray-50" colspan="3"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            appDiv.innerHTML = `
+                <div class="max-w-[1100px] mx-auto bg-white p-6 md:p-8 shadow-sm rounded-xl border border-slate-200">
+                    
+                    <!-- TOP BAR: Download Buttons & Mobile Dropdown Fallback -->
+                    <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4 border-b border-gray-100 pb-6">
+                        
+                        <!-- Mobile Dropdown Fallback (Hanya muncul di skrin kecil) -->
+                        <div class="w-full md:hidden mb-2">
+                            <label class="font-bold text-sm text-green-800 mb-2 block">Pilih Aspek Penilaian:</label>
+                            <select onchange="setAspect(this.value)" class="w-full border-2 border-green-600 bg-green-50 text-green-900 font-bold rounded-lg p-2 outline-none focus:ring-2 focus:ring-green-400 cursor-pointer shadow-sm">
+                                ${aspectOptionsHtml}
+                            </select>
+                        </div>
+                        
+                        <!-- Ruang Kosong untuk tolak butang ke kanan di skrin besar -->
+                        <div class="hidden md:block flex-1"></div>
+
+                        <!-- Butang Muat Turun di Kanan Atas (Tukar Kembali ke format PDF Vektor yang Sangat Mudah Dicetak) -->
+                        <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto shrink-0">
+                            <button id="btn-save-drive" onclick="saveToGoogleDrive()" class="flex items-center justify-center bg-[#ea4335] hover:bg-red-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
+                                <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5M9.73 15L6.3 21h13.12l3.43-6m-1.72-12L14.58 3H7.71l6.56 11.5"/></svg> 
+                                Simpan ke Drive
+                            </button>
+                            <button id="btn-rumusan" onclick="downloadPDF('rumusan')" class="flex items-center justify-center bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:text-blue-600 text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
+                                <i data-lucide="file-text" class="w-4 h-4 mr-2"></i> Rumusan Ringkas (PDF)
+                            </button>
+                            <button id="btn-penuh" onclick="downloadPDF('penuh')" class="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto">
+                                <i data-lucide="download" class="w-4 h-4 mr-2"></i> Laporan Penuh (PDF)
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <!-- BORANG MAKLUMAT GURU -->
+                    <div class="mb-8 border-b border-gray-200 pb-8">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-5">
+                            <div class="space-y-4">
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Nama Sekolah:</label><input type="text" value="${formState.sekolah}" oninput="updateForm('sekolah', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Nama Guru:</label><input type="text" value="${formState.guru}" oninput="updateForm('guru', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Pegawai Penilai:</label><input type="text" value="${formState.penilai}" oninput="updateForm('penilai', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                            </div>
+                            <div class="space-y-4">
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Tarikh / Masa:</label><input type="text" value="${formState.tarikh}" oninput="updateForm('tarikh', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Mata Pelajaran:</label><input type="text" value="${formState.subjek}" oninput="updateForm('subjek', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                                <div class="flex items-center"><label class="w-32 font-semibold text-sm text-green-900">Kelas:</label><input type="text" value="${formState.kelas}" oninput="updateForm('kelas', this.value)" class="flex-1 bg-green-50 border border-green-200 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" /></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-t-lg overflow-hidden border border-green-800 border-b-0 transition-all duration-300 shadow-sm">
+                        <div class="bg-[#2A653F] text-white p-3.5 flex items-center">
+                            <i data-lucide="book-open" class="w-5 h-5 mr-3"></i> <h2 class="font-bold text-lg tracking-wide">${aspect.aspectTitle}</h2>
+                        </div>
+                        <div class="bg-green-100 p-3.5 text-sm text-green-900 border-b border-green-200">
+                            <span class="font-bold mr-1">Fokus Aspek:</span> ${aspect.fokus}
+                        </div>
+                    </div>
+
+                    <div class="border border-gray-300 bg-white shadow-sm rounded-b-lg">
+                        <div class="grid grid-cols-12 bg-gray-200 border-b border-gray-300 text-sm font-bold text-gray-700 hidden lg:grid">
+                            <div class="col-span-3 p-3">Tindakan Standard (SKPMg2)</div>
+                            <div class="col-span-6 p-3 border-l border-r border-gray-300">Pencerahan & Bukti Pelaksanaan</div>
+                            <div class="col-span-3 p-3">Penilaian (Pilih Skor)</div>
+                        </div>
+                        <div class="bg-[#f8f9fa] border-b border-gray-300 p-3.5">
+                            <h3 class="font-bold text-sm text-[#1e3a8a]">${aspect.subTitle}</h3>
+                        </div>
+                        ${itemsHtml}
+                    </div>
+
+                    ${rumusanHtml}
+                    
+                    <!-- Hak Cipta di bahagian bawah halaman utama -->
+                    <div class="mt-8 text-center text-xs text-slate-400 font-bold border-t border-slate-100 pt-4">
+                        Developed by : shellsia yap PPD Ranau
+                    </div>
+                </div>
+            `;
+
+            lucide.createIcons();
+        }
+
+        // Pendedahan Fungsi untuk HTML scope
+        window.setAspect = setAspect;
+        window.toggleItem = toggleItem;
+        window.handleScoreChange = handleScoreChange;
+        window.updateForm = updateForm;
+        window.updateNote = updateNote;
+        window.downloadPDF = downloadPDF;
+        window.printNative = printNative;
+        window.closePreviewModal = closePreviewModal;
+
+        window.saveToGoogleDrive = async function() {
+            // URL Web App GAS Anda
+            const googleAppsScriptURL = "https://script.google.com/macros/s/AKfycbycuRcDf9SE6Z_O515zkidGuEDRlX6ReVI2zj4wbgKlCrzy6I22600jtaa5xMm3k0pTFA/exec";
+            
+            const btn = document.getElementById('btn-save-drive');
+            const originalHTML = btn.innerHTML; // Betulkan ini daripada originalText
+
+            // --- PERLINDUNGAN URL ---
+            if (googleAppsScriptURL === "SILA_MASUKKAN_URL_WEB_APP_GAS_ANDA_DI_SINI") {
+                btn.innerHTML = '<i data-lucide="settings" class="w-4 h-4 mr-2 animate-spin"></i> Sila Set URL GAS Dahulu!';
+                btn.classList.replace('bg-[#ea4335]', 'bg-gray-600');
+                btn.classList.replace('hover:bg-red-700', 'hover:bg-gray-700');
+                lucide.createIcons();
+                
+                alert("Ralat Konfigurasi:\n\nSila letakkan URL Web App Google Apps Script anda di dalam kod sumber (cari perkataan 'googleAppsScriptURL').");
+                
+                setTimeout(() => { 
+                    btn.innerHTML = originalHTML; 
+                    btn.classList.replace('bg-gray-600', 'bg-[#ea4335]');
+                    btn.classList.replace('hover:bg-gray-700', 'hover:bg-red-700');
+                    lucide.createIcons(); 
+                }, 4000);
+                return; 
+            }
+
+            if (!formState.penilai) {
+                btn.innerHTML = '<i data-lucide="alert-triangle" class="w-4 h-4 mr-2"></i> Masukkan Nama Penilai!';
+                btn.classList.add('bg-yellow-600');
+                lucide.createIcons();
+                setTimeout(() => { btn.innerHTML = originalHTML; btn.classList.remove('bg-yellow-600'); }, 3000);
+                return;
+            }
+
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i> Menjana & Menyimpan...';
+            lucide.createIcons();
+            btn.disabled = true;
+
+            try {
+                // 1. Dapatkan draf HTML Laporan Penuh secara di sebalik tabir
+                currentPDFType = 'penuh';
+                
+                let pdfHtml = `
+                    <div style="padding: 30px; font-family: Arial, sans-serif; background: white; color: #0f172a;">
+                        <h1 style="text-align: center; font-size: 20px; font-weight: bold;">LAPORAN PENCERAPAN PDPC (STANDARD 4)</h1>
+                        <hr style="margin-bottom: 20px;">
+                        <p><strong>Pegawai Penilai:</strong> ${formState.penilai}</p>
+                        <p><strong>Nama Guru:</strong> ${formState.guru}</p>
+                        <p><strong>Tarikh:</strong> ${formState.tarikh}</p>
+                        <hr style="margin-bottom: 20px;">
+                `;
+                
+                const rData = calculateRumusanData();
+                pdfHtml += `
+                        <h2 style="font-size: 16px;">SKOR KESELURUHAN: ${rData.total}% (${rData.taraf})</h2>
+                        <p style="font-size: 12px; color: gray;">Dokumen ini dijana secara automatik ke Google Drive.</p>
+                    </div>
+                `;
+                
+                const worker = html2pdf().set({
+                    margin: 10,
+                    filename: 'Laporan_' + formState.guru + '.pdf',
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                }).from(pdfHtml);
+                
+                const pdfBase64 = await worker.outputPdf('datauristring');
+
+                // 2. Hantar Base64 ke Google Apps Script
+                const response = await fetch(googleAppsScriptURL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        pdfBase64: pdfBase64,
+                        penilai: formState.penilai,
+                        guru: formState.guru,
+                        tarikh: formState.tarikh
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    btn.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4 mr-2"></i> Berjaya Disimpan!';
+                    btn.classList.replace('bg-[#ea4335]', 'bg-green-600');
+                    btn.classList.replace('hover:bg-red-700', 'hover:bg-green-700');
+                } else {
+                    throw new Error("Ralat dari server");
+                }
+
+            } catch (error) {
+                console.error("Error saving to Drive:", error);
+                btn.innerHTML = '<i data-lucide="x-circle" class="w-4 h-4 mr-2"></i> Gagal Disimpan';
+            } finally {
+                lucide.createIcons();
+                setTimeout(() => { 
+                    btn.innerHTML = originalHTML; 
+                    btn.disabled = false;
+                    btn.className = "flex items-center justify-center bg-[#ea4335] hover:bg-red-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors w-full sm:w-auto";
+                }, 4000);
+            }
+        };
+
+        window.onload = () => {
+            initApp();
+        };
+
+    </script>
+</body>
+</html>
